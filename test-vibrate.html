@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>진동 테스트</title>
+  <style>
+    body {
+      padding: 20px;
+      font-family: sans-serif;
+      text-align: center;
+    }
+    button {
+      margin: 10px;
+      padding: 20px 40px;
+      font-size: 18px;
+      width: 80%;
+      max-width: 300px;
+    }
+    #log {
+      margin-top: 20px;
+      text-align: left;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <h2>진동 테스트</h2>
+  <p>각 버튼을 눌러서 진동을 테스트하세요</p>
+  <p style="color: red; font-weight: bold;">진동이 느껴지지 않으면 아래 로그를 확인하세요</p>
+
+  <button onclick="test(1000)">🔴 초강력 진동 (1초)</button><br>
+  <button onclick="test(2000)">🔴 극강 진동 (2초)</button><br>
+  <button onclick="test([500, 200, 500, 200, 500])">🔴 연속 패턴 진동</button><br>
+  <button onclick="test(100)">중간 진동 (100ms)</button><br>
+  <button onclick="test(200)">강한 진동 (200ms)</button><br>
+  <button onclick="test(500)">매우 강한 진동 (500ms)</button><br>
+  <button onclick="testPermission()">권한 요청 테스트</button><br>
+
+  <div id="log"></div>
+
+  <script>
+    const log = document.getElementById('log');
+
+    function addLog(msg, color = '#000') {
+      const p = document.createElement('p');
+      p.textContent = new Date().toLocaleTimeString() + ' - ' + msg;
+      p.style.color = color;
+      log.insertBefore(p, log.firstChild);
+    }
+
+    // 진동 API 체크
+    if ('vibrate' in navigator) {
+      addLog('✅ Vibration API 지원됨', 'green');
+    } else {
+      addLog('❌ Vibration API 미지원', 'red');
+    }
+
+    addLog('브라우저: ' + navigator.userAgent, '#666');
+
+    function test(pattern) {
+      const patternStr = Array.isArray(pattern) ? `[${pattern}]` : pattern;
+      addLog(`진동 호출: ${patternStr}ms`, 'blue');
+
+      if (!navigator.vibrate) {
+        addLog('❌ navigator.vibrate가 존재하지 않음', 'red');
+        return;
+      }
+
+      try {
+        const result = navigator.vibrate(pattern);
+        addLog(`API 호출 결과: ${result}`, result ? 'green' : 'orange');
+
+        if (result) {
+          addLog('✅ 진동이 실행되었어야 합니다. 느껴지셨나요?', 'green');
+        } else {
+          addLog('⚠️ API가 false를 반환했습니다. 진동이 차단되었을 수 있습니다.', 'orange');
+        }
+      } catch (e) {
+        addLog(`에러: ${e.message}`, 'red');
+      }
+    }
+
+    function testPermission() {
+      addLog('권한 테스트 시작...', 'blue');
+
+      if ('permissions' in navigator) {
+        navigator.permissions.query({ name: 'vibrate' }).then(result => {
+          addLog(`진동 권한 상태: ${result.state}`, 'blue');
+        }).catch(err => {
+          addLog(`권한 조회 실패: ${err.message}`, 'orange');
+        });
+      } else {
+        addLog('Permissions API 미지원', 'orange');
+      }
+    }
+  </script>
+</body>
+</html>

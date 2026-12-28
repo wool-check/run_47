@@ -1,0 +1,18 @@
+{
+  "name": "달려라 안정원",
+  "short_name": "달려라 안정원",
+  "description": "장애물을 피하며 달려보세요!",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#1a1a1a",
+  "theme_color": "#1a1a1a",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "assets/obstacle-tall.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

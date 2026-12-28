@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>달려라 안정원</title>
+  <!-- v2.1 - 바닥정렬수정 + 효과음추가 -->
+  <meta name="description" content="달려라 안정원 - 장애물을 피하며 달려보세요!">
+  <meta property="og:title" content="달려라 안정원">
+  <meta property="og:description" content="장애물을 피하며 달려보세요!">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/obstacle-tall.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="달려라 안정원">
+  <meta name="twitter:description" content="장애물을 피하며 달려보세요!">
+  <meta name="twitter:image" content="assets/obstacle-tall.png">
+  <link rel="icon" href="assets/obstacle-tall.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/obstacle-tall.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1a1a1a">
+  <style>
+    @font-face {
+      font-family: 'NeoDunggeunmo';
+      src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.3/NeoDunggeunmo.woff') format('woff');
+      font-weight: normal;
+      font-style: normal;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: #1a1a1a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      min-height: -webkit-fill-available;
+      overflow: hidden;
+      font-family: 'Segoe UI', sans-serif;
+      touch-action: none;
+    }
+
+    #game-container {
+      position: relative;
+      aspect-ratio: 9 / 16;
+      width: min(100vw, calc(100dvh * 9 / 16));
+      height: min(100dvh, calc(100vw * 16 / 9));
+    }
+
+    @media (orientation: portrait) and (max-width: 900px) {
+      body {
+        padding: 0;
+        align-items: stretch;
+        justify-content: stretch;
+        min-height: 100svh;
+      }
+
+      #game-container {
+        width: 100vw;
+        width: 100svw;
+        height: 100dvh;
+        height: 100svh;
+        max-width: none;
+        max-height: none;
+        aspect-ratio: auto;
+      }
+
+      #ui-overlay {
+        padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
+      }
+
+      .heart {
+        width: clamp(32px, 9vw, 46px);
+      }
+
+      #score {
+        font-size: clamp(18px, 5vw, 26px);
+      }
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: pointer;
+    }
+
+    #ui-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    #hearts {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .heart {
+      width: clamp(32px, 8vw, 46px);
+      height: auto;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      transition: opacity 0.3s, transform 0.3s;
+    }
+
+    .heart.lost {
+      opacity: 0.25;
+      transform: scale(0.8);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    #score {
+      color: #fff;
+      font-family: 'NeoDunggeunmo', monospace;
+      font-size: clamp(18px, 4.5vw, 26px);
+      font-weight: normal;
+      text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+    }
+
+    #message {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .start-btn-wrap {
+      position: relative;
+      width: min(75%, 300px);
+      pointer-events: auto;
+    }
+
+    #start-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      width: 100%;
+      transition: transform 0.08s ease;
+    }
+
+    #start-btn img {
+      display: block;
+      width: 100%;
+      height: auto;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    #start-btn.pressed,
+    #start-btn:active {
+      transform: translateY(7px);
+    }
+
+    #gameover-panel {
+      pointer-events: none;
+      text-align: center;
+      padding: 0 20px;
+    }
+
+    #gameover-panel p {
+      color: #fff;
+      font-family: 'NeoDunggeunmo', monospace;
+      font-size: clamp(16px, 4vw, 22px);
+      font-weight: normal;
+      -webkit-text-stroke: 2px #000;
+      paint-order: stroke fill;
+      text-shadow: none;
+      line-height: 1.8;
+    }
+
+    #message.hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game"></canvas>
+    <div id="ui-overlay">
+      <div id="hearts">
+        <img class="heart" src="assets/heart.png?v=4" alt="">
+        <img class="heart" src="assets/heart.png?v=4" alt="">
+        <img class="heart" src="assets/heart.png?v=4" alt="">
+      </div>
+      <div id="score">0</div>
+    </div>
+    <div id="message">
+      <div id="start-btn-wrap" class="start-btn-wrap">
+        <button id="start-btn" type="button" aria-label="게임 시작">
+          <img src="assets/start.png?v=3" alt="START!">
+        </button>
+      </div>
+      <div id="gameover-panel" class="hidden">
+        <p id="gameover-score"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const messageEl = document.getElementById('message');
+    const startBtnWrap = document.getElementById('start-btn-wrap');
+    const startBtn = document.getElementById('start-btn');
+    const gameoverPanel = document.getElementById('gameover-panel');
+    const gameoverScoreEl = document.getElementById('gameover-score');
+    const heartEls = document.querySelectorAll('.heart');
+
+    const GAME_WIDTH = 450;
+    const BASE_GAME_HEIGHT = 800;
+    let GAME_HEIGHT = BASE_GAME_HEIGHT;
+    const PLAYER_HEIGHT = 128;
+    const SPRITE_BOTTOM_PADDING_RATIO = 25 / 458;
+    const OBSTACLE_HEIGHT_RATIO = 0.63;
+    const TALL_OBSTACLE_HEIGHT_RATIO = 1.10;
+    const TALL_OBSTACLE_SPAWN_CHANCE = 0.28;
+    const BG_HORIZON_RATIO = 370 / 629;
+    const GROUND_LOWER_ADJUST = 130;
+    const OBSTACLE_Y_OFFSET = 0;
+    const PLAYER_Y_OFFSET = 0;
+    const OBSTACLE_HITBOX_INSET = 23;
+    const TALL_OBSTACLE_HITBOX_INSET = 34;
+    const LIFE_ITEM_HEIGHT_RATIO = 0.52;
+    const LIFE_ITEM_SPAWN_CHANCE = 0.1;
+    const LIFE_ITEM_AIR_SPAWN_CHANCE = 0.75;
+    const LIFE_ITEM_AIR_LIFT_MIN = 55;
+    const LIFE_ITEM_AIR_LIFT_MAX = 120;
+    const OBSTACLE_GAP_MIN = 350;
+    const OBSTACLE_GAP_RANGE = 250;
+    const INITIAL_OBSTACLE_GAP = 300;
+    const SMOKE_HEIGHT_RATIO = 0.52;
+    const SMOKE_HITBOX_INSET = 28;
+    const SMOKE_GAP_MIN = 600;
+    const SMOKE_GAP_RANGE = 400;
+    const INITIAL_SMOKE_GAP = 700;
+    const SMOKE_UNLOCK_SCORE = 300;
+    const SMOKE_SPAWN_X = GAME_WIDTH + 20;
+    const SMOKE_OBSTACLE_MARGIN = 150;
+    let GROUND_Y = 579;
+
+    function applyViewportLayout() {
+      const isPortraitMobile = window.matchMedia('(orientation: portrait) and (max-width: 900px)').matches;
+      if (isPortraitMobile) {
+        const h = window.visualViewport?.height ?? window.innerHeight;
+        const w = window.visualViewport?.width ?? window.innerWidth;
+        GAME_HEIGHT = Math.round(GAME_WIDTH * (h / w));
+      } else {
+        GAME_HEIGHT = BASE_GAME_HEIGHT;
+      }
+
+      canvas.width = GAME_WIDTH;
+      canvas.height = GAME_HEIGHT;
+      syncGroundToBackground();
+
+      if (state !== 'playing') {
+        player.y = getPlayerGroundY();
+      }
+    }
+
+    function syncGroundToBackground() {
+      GROUND_Y = Math.round(GAME_HEIGHT * BG_HORIZON_RATIO) + GROUND_LOWER_ADJUST;
+      player.y = getPlayerGroundY();
+    }
+
+    function getPlayerGroundY() {
+      return GROUND_Y + PLAYER_Y_OFFSET;
+    }
+
+    function getSpriteFootPadding(drawH) {
+      return drawH * SPRITE_BOTTOM_PADDING_RATIO;
+    }
+
+    function updateMessageUI() {
+      if (state === 'ready') {
+        messageEl.classList.remove('hidden');
+        startBtnWrap.classList.remove('hidden');
+        gameoverPanel.classList.add('hidden');
+      } else if (state === 'gameover') {
+        messageEl.classList.remove('hidden');
+        startBtnWrap.classList.add('hidden');
+        gameoverPanel.classList.remove('hidden');
+      } else {
+        messageEl.classList.add('hidden');
+      }
+    }
+    const GRAVITY = 0.65;
+    const JUMP_FORCE = -13;
+    const MAX_JUMPS = 2;
+    const MAX_LIVES = 3;
+    const INVINCIBLE_MS = 1500;
+    const FRAME_MS = 1000 / 60;
+    const MAX_DT = 50;
+
+    canvas.width = GAME_WIDTH;
+    canvas.height = GAME_HEIGHT;
+
+    const images = {};
+    const imagePaths = {
+      run: [
+        'assets/run1.png?v=4',
+        'assets/run2.png?v=4',
+        'assets/run3.png?v=4',
+        'assets/run4.png?v=4',
+        'assets/run5.png?v=4',
+      ],
+      background: 'assets/background.png?v=4',
+      obstacle: 'assets/obstacle.png?v=9',
+      obstacleTall: 'assets/obstacle-tall.png?v=1',
+      lifeItem: 'assets/life-item.png?v=3',
+      smoke: 'assets/smoke.png?v=1',
+    };
+
+    const soundPools = {
+      jump: [],
+      damage: [],
+      heal: [],
+      gameover: [],
+      gamestart: []
+    };
+
+    const POOL_SIZE = 3;
+    let soundsReady = false;
+
+    function initSounds() {
+      if (soundsReady) return;
+
+      const version = '?v=2';
+      const soundFiles = {
+        jump: 'assets/jump.mp3' + version,
+        damage: 'assets/damage.mp3' + version,
+        heal: 'assets/heal.mp3' + version,
+        gameover: 'assets/gameover.mp3' + version,
+        gamestart: 'assets/game_start.mp3' + version
+      };
+
+      Object.entries(soundFiles).forEach(([name, src]) => {
+        for (let i = 0; i < POOL_SIZE; i++) {
+          const audio = new Audio(src);
+          audio.preload = 'auto';
+          audio.volume = 0.5;
+          audio.addEventListener('error', (e) => {
+            console.error(`Failed to load ${name}.mp3:`, e);
+          });
+          if (i === 0) {
+            audio.addEventListener('canplaythrough', () => {
+              console.log(`✅ ${name}.mp3 loaded`);
+            });
+          }
+          soundPools[name].push(audio);
+        }
+      });
+
+      soundsReady = true;
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    async function loadAssets() {
+      images.run = await Promise.all(imagePaths.run.map(loadImage));
+      images.background = await loadImage(imagePaths.background);
+      images.obstacle = await loadImage(imagePaths.obstacle);
+      images.obstacleTall = await loadImage(imagePaths.obstacleTall);
+      images.lifeItem = await loadImage(imagePaths.lifeItem);
+      images.smoke = await loadImage(imagePaths.smoke);
+    }
+
+    const player = {
+      x: 55,
+      y: GROUND_Y,
+      width: 80,
+      height: PLAYER_HEIGHT,
+      vy: 0,
+      grounded: true,
+      jumpsRemaining: MAX_JUMPS,
+      frame: 0,
+      frameTimer: 0,
+      frameInterval: 90,
+    };
+
+    let obstacles = [];
+    let lifeItems = [];
+    let smokes = [];
+    let bgOffset = 0;
+    let score = 0;
+    let lives = MAX_LIVES;
+    let gameSpeed = 5;
+    let obstacleTimer = 0;
+    let nextObstacleGap = INITIAL_OBSTACLE_GAP;
+    let smokeTimer = 0;
+    let nextSmokeGap = INITIAL_SMOKE_GAP;
+    let state = 'ready'; // ready | playing | gameover
+    let invincibleUntil = 0;
+    let blinkTimer = 0;
+    let slowMotionUntil = 0;
+
+    function resetGame() {
+      player.y = getPlayerGroundY();
+      player.vy = 0;
+      player.grounded = true;
+      player.jumpsRemaining = MAX_JUMPS;
+      player.frame = 0;
+      obstacles = [];
+      lifeItems = [];
+      smokes = [];
+      bgOffset = 0;
+      score = 0;
+      lives = MAX_LIVES;
+      gameSpeed = 5;
+      obstacleTimer = 0;
+      nextObstacleGap = INITIAL_OBSTACLE_GAP;
+      smokeTimer = 0;
+      nextSmokeGap = INITIAL_SMOKE_GAP;
+      invincibleUntil = 0;
+      slowMotionUntil = 0;
+      updateHearts();
+      scoreEl.textContent = '0';
+    }
+
+    function updateHearts() {
+      heartEls.forEach((el, i) => {
+        el.classList.toggle('lost', i >= lives);
+      });
+    }
+
+    function returnToStart() {
+      resetGame();
+      state = 'ready';
+      updateMessageUI();
+    }
+
+    function startGame() {
+      if (state !== 'ready') return;
+      initSounds();
+      state = 'playing';
+      updateMessageUI();
+    }
+
+    function jump() {
+      if (state === 'ready') return;
+      if (state === 'gameover') {
+        returnToStart();
+        return;
+      }
+      if (state === 'playing') {
+        if (player.grounded) {
+          player.vy = JUMP_FORCE;
+          player.grounded = false;
+          player.jumpsRemaining = MAX_JUMPS - 1;
+          playJumpSound();
+          vibrate(50);
+        } else if (player.jumpsRemaining > 0) {
+          player.vy = JUMP_FORCE;
+          player.jumpsRemaining--;
+          playJumpSound();
+          vibrate(50);
+        }
+      }
+    }
+
+    function playSound(soundName, volume = 0.5) {
+      if (!soundsReady) return;
+
+      const pool = soundPools[soundName];
+      if (!pool || pool.length === 0) {
+        console.warn('Sound pool not found:', soundName);
+        return;
+      }
+
+      const availableSound = pool.find(audio => audio.paused);
+      const sound = availableSound || pool[0];
+
+      sound.currentTime = 0;
+      sound.volume = volume;
+      sound.play().catch(err => {
+        console.warn('Sound play failed:', soundName, err.message);
+      });
+    }
+
+    function playJumpSound() {
+      playSound('jump', 0.5);
+    }
+
+    function getObstacleSize(type = 'normal') {
+      const ratio = type === 'tall' ? TALL_OBSTACLE_HEIGHT_RATIO : OBSTACLE_HEIGHT_RATIO;
+      const sprite = type === 'tall' ? images.obstacleTall : images.obstacle;
+      const h = player.height * ratio;
+      const aspect = sprite.width / sprite.height;
+      return { width: h * aspect, height: h };
+    }
+
+    function spawnObstacle() {
+      const isTall = Math.random() < TALL_OBSTACLE_SPAWN_CHANCE;
+      const type = isTall ? 'tall' : 'normal';
+      const obstacleSize = getObstacleSize(type);
+      const spawnX = GAME_WIDTH + 20;
+
+      if (isObstacleAdjacentToSmoke(spawnX, obstacleSize.width)) {
+        return false;
+      }
+
+      const MIN_SAFE_GAP = 200;
+      for (const obs of obstacles) {
+        if (obs.x > GAME_WIDTH - MIN_SAFE_GAP) {
+          return false;
+        }
+      }
+
+      obstacles.push({
+        type,
+        x: spawnX,
+        y: GROUND_Y - obstacleSize.height,
+        width: obstacleSize.width,
+        height: obstacleSize.height,
+        passed: false,
+      });
+      nextObstacleGap = OBSTACLE_GAP_MIN + Math.random() * OBSTACLE_GAP_RANGE;
+
+      if (score > 50 && lives < MAX_LIVES && Math.random() < LIFE_ITEM_SPAWN_CHANCE) {
+        spawnLifeItem();
+      }
+      return true;
+    }
+
+    function getLifeItemSize() {
+      const h = player.height * LIFE_ITEM_HEIGHT_RATIO;
+      const aspect = images.lifeItem.width / images.lifeItem.height;
+      return { width: h * aspect, height: h };
+    }
+
+    function spawnLifeItem() {
+      const { width: w, height: h } = getLifeItemSize();
+      const groundY = GROUND_Y - h;
+      const isAirborne = Math.random() < LIFE_ITEM_AIR_SPAWN_CHANCE;
+      const airLift = LIFE_ITEM_AIR_LIFT_MIN
+        + Math.random() * (LIFE_ITEM_AIR_LIFT_MAX - LIFE_ITEM_AIR_LIFT_MIN);
+
+      lifeItems.push({
+        x: GAME_WIDTH + 80 + Math.random() * 200,
+        y: isAirborne ? groundY - airLift : groundY,
+        width: w,
+        height: h,
+      });
+    }
+
+    function getSingleJumpApex() {
+      return (JUMP_FORCE * JUMP_FORCE) / (2 * GRAVITY);
+    }
+
+    function getSmokeSpawnY(h) {
+      const groundY = getPlayerGroundY();
+      const footPad = getSpriteFootPadding(player.height);
+      const apex = getSingleJumpApex();
+      const standTop = groundY - player.height + footPad;
+      const peakTop = groundY - apex - player.height + footPad;
+      const highY = peakTop - h * 0.1;
+      const lowY = standTop - h * 0.55;
+      const lanes = [highY, lowY];
+      return lanes[Math.floor(Math.random() * lanes.length)];
+    }
+
+    function getSmokeSize() {
+      const h = player.height * SMOKE_HEIGHT_RATIO;
+      const aspect = images.smoke.width / images.smoke.height;
+      return { width: h * aspect, height: h };
+    }
+
+    function areHorizontallyAdjacent(x1, w1, x2, w2, margin) {
+      return x1 - margin < x2 + w2 && x1 + w1 + margin > x2;
+    }
+
+    function isSmokeAdjacentToObstacle(smokeX, smokeWidth) {
+      const margin = SMOKE_OBSTACLE_MARGIN;
+      for (const obs of obstacles) {
+        if (areHorizontallyAdjacent(smokeX, smokeWidth, obs.x, obs.width, margin)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function isObstacleAdjacentToSmoke(obstacleX, obstacleWidth) {
+      const margin = SMOKE_OBSTACLE_MARGIN;
+      for (const smoke of smokes) {
+        if (areHorizontallyAdjacent(smoke.x, smoke.width, obstacleX, obstacleWidth, margin)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function hasSmokeNearSpawnEdge() {
+      for (const smoke of smokes) {
+        if (smoke.x + smoke.width > GAME_WIDTH - 80) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function spawnSmoke() {
+      const { width: w, height: h } = getSmokeSize();
+      if (isSmokeAdjacentToObstacle(SMOKE_SPAWN_X, w)) {
+        return false;
+      }
+
+      const y = getSmokeSpawnY(h);
+
+      smokes.push({
+        x: SMOKE_SPAWN_X,
+        y,
+        width: w,
+        height: h,
+      });
+      nextSmokeGap = SMOKE_GAP_MIN + Math.random() * SMOKE_GAP_RANGE;
+      return true;
+    }
+
+    function getSmokeHitbox(smoke) {
+      const inset = SMOKE_HITBOX_INSET;
+      return {
+        x: smoke.x + inset,
+        y: smoke.y + inset,
+        width: Math.max(0, smoke.width - inset * 2),
+        height: Math.max(0, smoke.height - inset * 2),
+      };
+    }
+
+    function getPlayerBounds() {
+      const sprite = images.run[player.frame];
+      const drawH = player.height;
+      const scale = drawH / sprite.height;
+      const drawW = sprite.width * scale;
+      return {
+        x: player.x,
+        y: player.y - drawH,
+        width: drawW,
+        height: drawH,
+      };
+    }
+
+    function rectsOverlap(a, b, pad = 6) {
+      return (
+        a.x + pad < b.x + b.width - pad &&
+        a.x + a.width - pad > b.x + pad &&
+        a.y + pad < b.y + b.height - pad &&
+        a.y + a.height - pad > b.y + pad
+      );
+    }
+
+    function getObstacleHitbox(obs) {
+      const inset = obs.type === 'tall' ? TALL_OBSTACLE_HITBOX_INSET : OBSTACLE_HITBOX_INSET;
+      return {
+        x: obs.x + inset,
+        y: obs.y + inset,
+        width: Math.max(0, obs.width - inset * 2),
+        height: Math.max(0, obs.height - inset * 2),
+      };
+    }
+
+    function collectLifeItem() {
+      if (lives < MAX_LIVES) {
+        lives++;
+        updateHearts();
+        playSound('heal', 0.4);
+        vibrate([50, 30, 50]);
+      }
+    }
+
+    function vibrate(pattern) {
+      if (navigator.vibrate) {
+        try {
+          const result = navigator.vibrate(pattern);
+          console.log('Vibrate called:', pattern, 'result:', result);
+        } catch (e) {
+          console.error('Vibration failed:', e);
+        }
+      } else {
+        console.warn('Vibration API not supported');
+      }
+    }
+
+    function takeDamage() {
+      lives--;
+      updateHearts();
+      invincibleUntil = performance.now() + INVINCIBLE_MS;
+
+      playSound('damage', 0.3);
+      vibrate(200);
+
+      if (lives <= 0) {
+        playSound('gameover', 0.6);
+        vibrate([300, 100, 300]);
+
+        slowMotionUntil = performance.now() + 500;
+
+        setTimeout(() => {
+          state = 'gameover';
+          gameoverScoreEl.innerHTML = `게임 오버<br>점수: ${Math.floor(score)}<br>탭하여 시작 화면으로`;
+          updateMessageUI();
+        }, 500);
+      }
+    }
+
+    function update(dt) {
+      if (state !== 'playing') return;
+
+      const dtFactor = dt / FRAME_MS;
+
+      score += dt * 0.01;
+      scoreEl.textContent = Math.floor(score);
+
+      const currentTime = performance.now();
+      const baseSpeed = 5 + score * 0.005;
+      gameSpeed = (currentTime < slowMotionUntil) ? baseSpeed * 0.3 : baseSpeed;
+
+      bgOffset -= gameSpeed * 0.5 * dtFactor;
+      if (bgOffset <= -images.background.width) {
+        bgOffset += images.background.width;
+      }
+
+      player.frameTimer += dt;
+      if (player.frameTimer >= player.frameInterval) {
+        player.frameTimer = 0;
+        player.frame = (player.frame + 1) % images.run.length;
+      }
+
+      if (!player.grounded) {
+        player.vy += GRAVITY * dtFactor;
+        player.y += player.vy * dtFactor;
+        if (player.y >= getPlayerGroundY()) {
+          player.y = getPlayerGroundY();
+          player.vy = 0;
+          player.grounded = true;
+          player.jumpsRemaining = MAX_JUMPS;
+        }
+      }
+
+      obstacleTimer += gameSpeed * dtFactor;
+      if (obstacleTimer >= nextObstacleGap) {
+        const spawned = spawnObstacle();
+        obstacleTimer = 0;
+        if (!spawned) {
+          nextObstacleGap = 150 + Math.random() * 100;
+        }
+      }
+
+      smokeTimer += gameSpeed * dtFactor;
+      if (Math.floor(score) > SMOKE_UNLOCK_SCORE && smokeTimer >= nextSmokeGap) {
+        if (!hasSmokeNearSpawnEdge()) {
+          if (!spawnSmoke()) {
+            nextSmokeGap = 100 + Math.random() * 80;
+          }
+        }
+        smokeTimer = 0;
+      }
+
+      const now = performance.now();
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.x -= gameSpeed * dtFactor;
+
+        if (!obs.passed && obs.x + obs.width < player.x) {
+          obs.passed = true;
+        }
+
+        if (obs.x + obs.width < -20) {
+          obstacles.splice(i, 1);
+          continue;
+        }
+
+        if (now > invincibleUntil) {
+          if (rectsOverlap(getPlayerBounds(), getObstacleHitbox(obs))) {
+            takeDamage();
+            obstacles.splice(i, 1);
+          }
+        }
+      }
+
+      for (let i = lifeItems.length - 1; i >= 0; i--) {
+        const item = lifeItems[i];
+        item.x -= gameSpeed * dtFactor;
+
+        if (item.x + item.width < -20) {
+          lifeItems.splice(i, 1);
+          continue;
+        }
+
+        if (rectsOverlap(getPlayerBounds(), item, 4)) {
+          collectLifeItem();
+          lifeItems.splice(i, 1);
+        }
+      }
+
+      for (let i = smokes.length - 1; i >= 0; i--) {
+        const smoke = smokes[i];
+        smoke.x -= gameSpeed * dtFactor;
+
+        if (smoke.x + smoke.width < -20) {
+          smokes.splice(i, 1);
+          continue;
+        }
+
+        if (now > invincibleUntil) {
+          if (rectsOverlap(getPlayerBounds(), getSmokeHitbox(smoke))) {
+            takeDamage();
+          }
+        }
+      }
+    }
+
+    function drawBackground() {
+      const bg = images.background;
+      const scale = GAME_HEIGHT / bg.height;
+      const drawW = bg.width * scale;
+      const drawH = GAME_HEIGHT;
+      let x = bgOffset * scale;
+
+      while (x < GAME_WIDTH) {
+        ctx.drawImage(bg, x, 0, drawW, drawH);
+        x += drawW;
+      }
+      while (x > 0) {
+        x -= drawW;
+        ctx.drawImage(bg, x, 0, drawW, drawH);
+      }
+    }
+
+    function drawPlayer() {
+      const now = performance.now();
+      if (now < invincibleUntil) {
+        blinkTimer += 16;
+        if (Math.floor(blinkTimer / 80) % 2 === 0) return;
+      } else {
+        blinkTimer = 0;
+      }
+
+      const sprite = images.run[player.frame];
+      const scale = player.height / sprite.height;
+      const drawW = sprite.width * scale;
+      const drawH = player.height;
+      const bounds = getPlayerBounds();
+
+      ctx.drawImage(sprite, bounds.x, bounds.y, drawW, drawH);
+    }
+
+    function drawObstacles() {
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      for (const obs of obstacles) {
+        const sprite = obs.type === 'tall' ? images.obstacleTall : images.obstacle;
+        ctx.drawImage(sprite, obs.x, obs.y, obs.width, obs.height);
+      }
+      ctx.restore();
+    }
+
+    function drawLifeItems() {
+      for (const item of lifeItems) {
+        ctx.drawImage(images.lifeItem, item.x, item.y, item.width, item.height);
+      }
+      for (const smoke of smokes) {
+        ctx.drawImage(images.smoke, smoke.x, smoke.y, smoke.width, smoke.height);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+      drawBackground();
+      drawObstacles();
+      drawLifeItems();
+      drawPlayer();
+    }
+
+    let lastTime = 0;
+    function gameLoop(timestamp) {
+      const dt = lastTime === 0 ? FRAME_MS : Math.min(timestamp - lastTime, MAX_DT);
+      lastTime = timestamp;
+      update(dt);
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    startBtn.addEventListener('pointerdown', () => {
+      startBtn.classList.add('pressed');
+    });
+
+    startBtn.addEventListener('pointerup', () => {
+      startBtn.classList.remove('pressed');
+    });
+
+    startBtn.addEventListener('pointerleave', () => {
+      startBtn.classList.remove('pressed');
+    });
+
+    startBtn.addEventListener('pointercancel', () => {
+      startBtn.classList.remove('pressed');
+    });
+
+    startBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startBtn.classList.remove('pressed');
+
+      initSounds();
+      playSound('gamestart', 0.6);
+
+      startGame();
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+
+      // 터치 직후 진동 테스트
+      const testResult = navigator.vibrate ? navigator.vibrate(50) : false;
+      console.log('[Touch] Vibration test result:', testResult);
+
+      jump();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        jump();
+      }
+    });
+
+    window.addEventListener('resize', applyViewportLayout);
+    window.visualViewport?.addEventListener('resize', applyViewportLayout);
+    window.addEventListener('orientationchange', applyViewportLayout);
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    loadAssets().then(() => {
+      applyViewportLayout();
+      resetGame();
+      updateMessageUI();
+      requestAnimationFrame(gameLoop);
+    }).catch((err) => {
+      console.error('이미지 로드 실패:', err);
+      startBtnWrap.classList.add('hidden');
+      gameoverPanel.classList.remove('hidden');
+      messageEl.classList.remove('hidden');
+      gameoverScoreEl.textContent = '이미지를 불러올 수 없습니다.';
+    });
+  </script>
+</body>
+</html>

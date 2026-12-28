@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>효과음 테스트</title>
+  <style>
+    body { padding: 20px; font-family: sans-serif; }
+    button { margin: 10px; padding: 10px 20px; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <h2>효과음 테스트</h2>
+  <button onclick="testSound('jump')">Jump 소리</button>
+  <button onclick="testSound('damage')">Damage 소리</button>
+  <button onclick="testSound('heal')">Heal 소리</button>
+  <button onclick="testSound('gameover')">GameOver 소리</button>
+  <div id="log"></div>
+
+  <script>
+    const sounds = {};
+    const log = document.getElementById('log');
+
+    function addLog(msg) {
+      const p = document.createElement('p');
+      p.textContent = new Date().toLocaleTimeString() + ' - ' + msg;
+      log.appendChild(p);
+    }
+
+    // 사운드 로드
+    ['jump', 'damage', 'heal', 'gameover'].forEach(name => {
+      const audio = new Audio(`assets/${name}.mp3?v=2`);
+      audio.addEventListener('loadeddata', () => {
+        addLog(`✅ ${name}.mp3 로드 완료 (readyState: ${audio.readyState})`);
+      });
+      audio.addEventListener('error', (e) => {
+        addLog(`❌ ${name}.mp3 로드 실패: ${e.message}`);
+      });
+      sounds[name] = audio;
+    });
+
+    function testSound(name) {
+      const sound = sounds[name];
+      if (!sound) {
+        addLog(`❌ ${name} 사운드 없음`);
+        return;
+      }
+
+      addLog(`🔊 ${name} 재생 시도 (readyState: ${sound.readyState})`);
+
+      const clone = sound.cloneNode();
+      clone.volume = 0.5;
+      clone.play()
+        .then(() => addLog(`✅ ${name} 재생 성공`))
+        .catch(err => addLog(`❌ ${name} 재생 실패: ${err.message}`));
+    }
+  </script>
+</body>
+</html>
